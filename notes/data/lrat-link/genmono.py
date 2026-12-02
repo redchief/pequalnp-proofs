@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 """CNF of the Monotone2 (AND/OR fan-in <= 2) circuit link: mirrors Lean `enc n s g` clause by
 clause (same order).  Usage: genmono.py n s EDGES out.cnf [opts]
-EDGES like 01,12,23  (f = OR of x_u x_v).  opts: comma list of symmetry parts to DROP (testing).
+EDGES like 01,12,23  (f = OR of x_u x_v), or REP:<a>x<b>:<M> for Promise.rep_lower_mask: n = a + b,
+rows = repRows a b in Lean's order (u-major), f = gMask a b M.  opts: comma list of symmetry parts to DROP (testing).
 Variable ix kd j a = (kd*s + j)*A + a, A = 2^n + n + s + 1; DIMACS var = ix + 1."""
 import sys
 n, s = int(sys.argv[1]), int(sys.argv[2])
-edges = [(int(e[0]), int(e[1])) for e in sys.argv[3].split(',')]
+REP = sys.argv[3].split(':') if sys.argv[3].startswith('REP:') else None
+edges = [] if REP else [(int(e[0]), int(e[1])) for e in sys.argv[3].split(',')]
 out = sys.argv[4]
 drop = set(sys.argv[5].split(',')) if len(sys.argv) > 5 else set()
 ROWSEL = 'rows' if 'rows' in drop else 'all'
 R = 1 << n
 A = R + n + s + 1
-def g(r): return any((r >> u) & 1 and (r >> v) & 1 for u, v in edges)
+if REP:
+    ra, rb = map(int, REP[1].split('x')); RM = int(REP[2])
+    assert ra + rb == n
+def g(r):
+    if REP: return (RM >> (rb * ((r % (1 << ra)).bit_length() - 1) + (r >> ra).bit_length() - 1)) & 1 == 1
+    return any((r >> u) & 1 and (r >> v) & 1 for u, v in edges)
 def rowlist():
+    if REP: return [(1 << u) + (1 << (ra + v)) for u in range(ra) for v in range(rb)]
     if ROWSEL == 'all': return list(range(R))
     T = [r for r in range(R) if g(r)]; N = [r for r in range(R) if not g(r)]
     mint = [r for r in T if not any(q != r and q & r == q for q in T)]
