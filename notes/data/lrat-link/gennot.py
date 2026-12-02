@@ -7,14 +7,20 @@ Variable ix kd j a = (kd*(s+1) + j)*A + a, A = 2^n + n + s + 2; DIMACS var = ix 
 import sys
 n, s = int(sys.argv[1]), int(sys.argv[2])
 TT = int(sys.argv[3][2:]) if sys.argv[3].startswith('T=') else None
-edges = [] if TT is not None else [(int(e[0]), int(e[1])) for e in sys.argv[3].split(',')]
+REP = sys.argv[3].split(':') if sys.argv[3].startswith('REP:') else None  # REP:<a>x<b>:<M> as in genmono.py
+if REP:
+    ra, rb = map(int, REP[1].split('x')); RM = int(REP[2]); assert ra + rb == n
+edges = [] if TT is not None or REP else [(int(e[0]), int(e[1])) for e in sys.argv[3].split(',')]
 out = sys.argv[4]
 drop = (set(sys.argv[5].split(',')) if len(sys.argv) > 5 else set()) | {'lex'}
 ROWSEL = 'rows' if 'rows' in drop else 'all'
 R = 1 << n
 A = R + n + s + 2
-def g(r): return (TT >> r) & 1 == 1 if TT is not None else any((r >> u) & 1 and (r >> v) & 1 for u, v in edges)
+def g(r):
+    if REP: return (RM >> (rb * ((r % (1 << ra)).bit_length() - 1) + (r >> ra).bit_length() - 1)) & 1 == 1
+    return (TT >> r) & 1 == 1 if TT is not None else any((r >> u) & 1 and (r >> v) & 1 for u, v in edges)
 def rowlist():
+    if REP: return [(1 << u) + (1 << (ra + v)) for u in range(ra) for v in range(rb)]
     if ROWSEL == 'all': return list(range(R))
     T = [r for r in range(R) if g(r)]; N = [r for r in range(R) if not g(r)]
     mint = [r for r in T if not any(q != r and q & r == q for q in T)]
