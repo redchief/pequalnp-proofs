@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """CNF of the AND/OR/NOT (FanInTwo) circuit link: mirrors Lean `LinkN.enc2 n s g rows` clause by
 clause, same order (PEqualNP.Library.LRAT.LinkN, LinkN2).  Usage: gennot.py n s EDGES out.cnf [rows]
-EDGES like 01,12,23 (f = OR of x_u x_v).  Rows: all 2^n unless `rows` is given (least true and
+EDGES like 01,12,23 (f = OR of x_u x_v), or T=<int> for the truth table T (f r = T.testBit r).  Rows: all 2^n unless `rows` is given (least true and
 greatest false inputs only; sound, but weaker with NOT gates).  At most s gates, padding allowed.
 Variable ix kd j a = (kd*(s+1) + j)*A + a, A = 2^n + n + s + 2; DIMACS var = ix + 1.  Operation 3 is NOT."""
 import sys
 n, s = int(sys.argv[1]), int(sys.argv[2])
-edges = [(int(e[0]), int(e[1])) for e in sys.argv[3].split(',')]
+TT = int(sys.argv[3][2:]) if sys.argv[3].startswith('T=') else None
+edges = [] if TT is not None else [(int(e[0]), int(e[1])) for e in sys.argv[3].split(',')]
 out = sys.argv[4]
 drop = (set(sys.argv[5].split(',')) if len(sys.argv) > 5 else set()) | {'lex'}
 ROWSEL = 'rows' if 'rows' in drop else 'all'
 R = 1 << n
 A = R + n + s + 2
-def g(r): return any((r >> u) & 1 and (r >> v) & 1 for u, v in edges)
+def g(r): return (TT >> r) & 1 == 1 if TT is not None else any((r >> u) & 1 and (r >> v) & 1 for u, v in edges)
 def rowlist():
     if ROWSEL == 'all': return list(range(R))
     T = [r for r in range(R) if g(r)]; N = [r for r in range(R) if not g(r)]
